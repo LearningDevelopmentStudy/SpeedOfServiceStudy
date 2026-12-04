@@ -21,7 +21,7 @@ import type {
   ShiftLabel,
 } from './types/measurement';
 
-export const PUBLIC_REPORT_DOMAIN = 'learningdevelopmentstudy.github.io';
+export const PUBLIC_REPORT_DOMAIN = 'learningdevelopmentstudy.github.io/SpeedOfServiceStudy';
 
 export function getCurrentSourceDomain(): string {
   if (typeof window !== 'undefined' && window.location?.hostname) {

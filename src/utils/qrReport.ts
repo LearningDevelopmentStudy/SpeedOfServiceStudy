@@ -2,7 +2,8 @@ import QRCode from 'qrcode';
 
 const SAFE_STUDY_ID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/;
 
-export const PUBLIC_GITHUB_PAGES_ORIGIN = 'https://learningdevelopmentstudy.github.io';
+export const PUBLIC_GITHUB_PAGES_URL =
+  'https://learningdevelopmentstudy.github.io/SpeedOfServiceStudy/';
 
 export interface BuildReadOnlyUrlOptions {
   /** When true, always use the current browser origin instead of learningdevelopmentstudy.github.io */
@@ -11,9 +12,9 @@ export interface BuildReadOnlyUrlOptions {
 
 /**
  * Builds the canonical direct URL to the read-only view of a specific study report.
- * Defaults to https://learningdevelopmentstudy.github.io so printed & shared QR codes
- * always resolve to the permanent public domain (while preserving any subpath when
- * already running on learningdevelopmentstudy.github.io).
+ * Defaults to https://learningdevelopmentstudy.github.io/SpeedOfServiceStudy/ so printed &
+ * shared QR codes always resolve to the live GitHub Pages site (while preserving the current
+ * pathname when already running on learningdevelopmentstudy.github.io).
  */
 export function buildReadOnlyReportUrl(
   studyId: string,
@@ -23,18 +24,16 @@ export function buildReadOnlyReportUrl(
   const currentHost = hasWindow ? window.location.hostname : '';
   const isOnGithubPages = currentHost === 'learningdevelopmentstudy.github.io';
 
-  let baseOrigin = PUBLIC_GITHUB_PAGES_ORIGIN;
-  let basePath = '/';
+  let url: URL;
 
   if (options?.useCurrentOrigin && hasWindow) {
-    baseOrigin = window.location.origin;
-    basePath = window.location.pathname || '/';
+    url = new URL(window.location.pathname || '/', window.location.origin);
   } else if (isOnGithubPages && hasWindow) {
-    baseOrigin = window.location.origin;
-    basePath = window.location.pathname || '/';
+    url = new URL(window.location.pathname || '/SpeedOfServiceStudy/', window.location.origin);
+  } else {
+    url = new URL(PUBLIC_GITHUB_PAGES_URL);
   }
 
-  const url = new URL(basePath, baseOrigin);
   url.searchParams.set('view', 'readonly');
   url.searchParams.set('report', studyId);
   return url.toString();
