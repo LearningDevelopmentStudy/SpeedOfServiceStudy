@@ -1,0 +1,248 @@
+{
+  "entities": {
+    "StudyReport": {
+      "title": "StudyReport",
+      "description": "A saved Speed of Service study report belonging to a branch. Each branch can have multiple study reports.",
+      "type": "object",
+      "properties": {
+        "isPublic": {
+          "type": "boolean",
+          "description": "Explicit public visibility marker (always true)"
+        },
+        "title": {
+          "type": "string",
+          "description": "Human-readable report or study title (e.g. Lunch Peak Study #1)",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "branchName": {
+          "type": "string",
+          "description": "Official Jiang Nan store location (branch)",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "inspectionDate": {
+          "type": "string",
+          "description": "Inspection date shown on the formal report header",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "shiftLabel": {
+          "type": "string",
+          "description": "Dining service shift for this study report",
+          "enum": ["Breakfast", "Lunch", "Dinner", "Late Night", "All Day"]
+        },
+        "inspectedBy": {
+          "type": "string",
+          "description": "Lead inspector name for this study report",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "description": "Lifecycle status of the study report",
+          "enum": ["active", "completed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Tamper-proof Firestore server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Tamper-proof Firestore server last update timestamp"
+        }
+      },
+      "required": [
+        "isPublic",
+        "title",
+        "branchName",
+        "inspectionDate",
+        "shiftLabel",
+        "inspectedBy",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ServiceMeasurement": {
+      "title": "ServiceMeasurement",
+      "description": "A publicly saved online timestamped service-time measurement linked to a branch and optional study report.",
+      "type": "object",
+      "properties": {
+        "isPublic": {
+          "type": "boolean",
+          "description": "Explicit public visibility marker (always true)"
+        },
+        "studyId": {
+          "type": "string",
+          "description": "Optional ID of the parent StudyReport document",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "branchName": {
+          "type": "string",
+          "description": "Restaurant branch or dining room label",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "measureKey": {
+          "type": "string",
+          "description": "Unique identifier for one of the 10 service measures",
+          "enum": ["ATC_ACK", "ATC_ATT", "SET", "IST", "OPT", "OPR", "FST", "SRT", "CBT", "TCT"]
+        },
+        "measureCode": {
+          "type": "string",
+          "description": "Display acronym from the SOP table",
+          "enum": ["ATC", "SET", "IST", "OPT", "OPR", "FST", "SRT", "CBT", "TCT"]
+        },
+        "measureName": {
+          "type": "string",
+          "description": "Full measure title",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "methodType": {
+          "type": "string",
+          "description": "Tailored measurement instrument used",
+          "enum": [
+            "reflex_tap",
+            "handoff_checklist",
+            "staff_relay",
+            "milestone_laps",
+            "pos_split",
+            "kitchen_queue",
+            "runner_dispatch",
+            "call_queue",
+            "bill_checkpoint",
+            "table_turn"
+          ]
+        },
+        "durationMs": {
+          "type": "integer",
+          "description": "Elapsed service duration in milliseconds (100 to 86400000)"
+        },
+        "startedAtIso": {
+          "type": "string",
+          "format": "date-time",
+          "description": "UTC ISO-8601 timestamp when the Start Point occurred",
+          "minLength": 20,
+          "maxLength": 40,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+        },
+        "stoppedAtIso": {
+          "type": "string",
+          "format": "date-time",
+          "description": "UTC ISO-8601 timestamp when the Stop Point occurred",
+          "minLength": 20,
+          "maxLength": 40,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+        },
+        "tableLabel": {
+          "type": "string",
+          "description": "Table number or floor zone",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "staffLabel": {
+          "type": "string",
+          "description": "Staff member, host, server, runner, or busser involved",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "ticketRef": {
+          "type": "string",
+          "description": "POS order or kitchen ticket reference",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "shiftLabel": {
+          "type": "string",
+          "description": "Dining service shift",
+          "enum": ["Breakfast", "Lunch", "Dinner", "Late Night", "All Day"]
+        },
+        "categoryLabel": {
+          "type": "string",
+          "description": "Method-specific context (e.g., course, guest concern, payment method)",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "checkpoints": {
+          "type": "array",
+          "description": "Bounded list (max 6) of milestone or split lap timestamps captured during timing"
+        },
+        "notes": {
+          "type": "string",
+          "description": "Auditor observation notes / remarks",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "pax": {
+          "type": "string",
+          "description": "Number of guests (PAX) for the inspection checklist",
+          "minLength": 0,
+          "maxLength": 20
+        },
+        "inspectedBy": {
+          "type": "string",
+          "description": "Inspector name recorded on the Speed of Service study form",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "isValid": {
+          "type": "boolean",
+          "description": "Indicates whether the measurement is valid during inspection"
+        },
+        "status": {
+          "type": "string",
+          "description": "Recorded state",
+          "enum": ["recorded"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Tamper-proof Firestore server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Tamper-proof Firestore server last update timestamp"
+        }
+      },
+      "required": [
+        "isPublic",
+        "branchName",
+        "measureKey",
+        "measureCode",
+        "measureName",
+        "methodType",
+        "durationMs",
+        "startedAtIso",
+        "stoppedAtIso",
+        "tableLabel",
+        "staffLabel",
+        "ticketRef",
+        "shiftLabel",
+        "categoryLabel",
+        "checkpoints",
+        "notes",
+        "isValid",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/studies/{studyId}": {
+      "schema": { "$ref": "#/entities/StudyReport" },
+      "description": "Publicly accessible Speed of Service study reports supporting multiple reports per branch."
+    },
+    "/measurements/{measurementId}": {
+      "schema": { "$ref": "#/entities/ServiceMeasurement" },
+      "description": "Publicly accessible timestamped hospitality service-time measurements linked to study reports."
+    }
+  }
+}

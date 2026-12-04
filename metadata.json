@@ -1,0 +1,6 @@
+{
+  "name": "CadenceOps — Hospitality Service Time Tracker",
+  "description": "Precision hospitality service-time measurement app for all 10 SOP stages (ATC, SET, IST, OPT, OPR, FST, SRT, CBT, TCT) with tailored timing methods, server timestamps, and secure cloud storage.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
