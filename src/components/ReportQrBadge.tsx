@@ -6,12 +6,14 @@ interface ReportQrImageProps {
   studyId: string;
   size?: number;
   className?: string;
+  useCurrentOrigin?: boolean;
 }
 
 export const ReportQrImage: React.FC<ReportQrImageProps> = ({
   studyId,
   size = 180,
   className = '',
+  useCurrentOrigin = false,
 }) => {
   const [dataUrl, setDataUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -19,7 +21,7 @@ export const ReportQrImage: React.FC<ReportQrImageProps> = ({
   useEffect(() => {
     let active = true;
     setFailed(false);
-    const url = buildReadOnlyReportUrl(studyId);
+    const url = buildReadOnlyReportUrl(studyId, { useCurrentOrigin });
     generateReportQrDataUrl(url, Math.max(240, size * 2))
       .then((src) => {
         if (active) setDataUrl(src);
@@ -31,7 +33,7 @@ export const ReportQrImage: React.FC<ReportQrImageProps> = ({
     return () => {
       active = false;
     };
-  }, [studyId, size]);
+  }, [studyId, size, useCurrentOrigin]);
 
   if (failed) {
     return (

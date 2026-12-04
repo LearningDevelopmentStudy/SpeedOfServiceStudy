@@ -51,7 +51,7 @@ export const MeasurementGuide: React.FC<MeasurementGuideProps> = ({
           <div className="w-full md:w-80 shrink-0 border border-slate-200 rounded-lg overflow-hidden bg-slate-50">
             {!chartError ? (
               <img
-                src="/assets/aistudio/image_940f5f7a.png"
+                src={`${import.meta.env.BASE_URL}assets/aistudio/image_940f5f7a.png`}
                 alt="Original SOP table defining ATC, SET, IST, OPT, OPR, FST, SRT, CBT, and TCT start and stop points"
                 referrerPolicy="no-referrer"
                 onError={() => setChartError(true)}

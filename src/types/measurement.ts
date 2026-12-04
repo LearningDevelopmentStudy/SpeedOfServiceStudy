@@ -77,6 +77,14 @@ export interface StudyReport {
   shiftLabel: ShiftLabel;
   inspectedBy: string;
   status: StudyStatus;
+  sourceDomain?: string;
+  publishedDomain?: string;
+  measuredByName?: string;
+  measuredByDate?: string;
+  approvedByName?: string;
+  approvedByDate?: string;
+  receivedByName?: string;
+  receivedByDate?: string;
   createdAt: Timestamp | null;
   updatedAt: Timestamp | null;
 }
@@ -102,6 +110,7 @@ export interface ServiceMeasurement {
   notes: string;
   pax?: string;
   inspectedBy?: string;
+  sourceDomain?: string;
   isValid: boolean;
   status: RecordStatus;
   createdAt: Timestamp | null;

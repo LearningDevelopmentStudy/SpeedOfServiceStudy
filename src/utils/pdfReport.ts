@@ -41,7 +41,9 @@ const X6 = X5 + COL_W[5]; // 196
 
 async function loadLogoDataUrl(): Promise<string | null> {
   try {
-    const res = await fetch('/assets/aistudio/JN_LOGO_LANDSCAPE_25408581.png');
+    const res = await fetch(
+      `${import.meta.env.BASE_URL}assets/aistudio/JN_LOGO_LANDSCAPE_25408581.png`
+    );
     const blob = await res.blob();
     return new Promise((resolve) => {
       const reader = new FileReader();

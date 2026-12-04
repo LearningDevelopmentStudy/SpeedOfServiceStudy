@@ -43,6 +43,54 @@
           "description": "Lifecycle status of the study report",
           "enum": ["active", "completed"]
         },
+        "sourceDomain": {
+          "type": "string",
+          "description": "Origin domain where the study report was created or last edited",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "publishedDomain": {
+          "type": "string",
+          "description": "Canonical public domain for QR links and cross-domain report access (learningdevelopmentstudy.github.io)",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "measuredByName": {
+          "type": "string",
+          "description": "Printed name of Study Inspector on the signature block",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "measuredByDate": {
+          "type": "string",
+          "description": "Date signed by Study Inspector",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "approvedByName": {
+          "type": "string",
+          "description": "Printed name of Learning and Development Manager on the signature block",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "approvedByDate": {
+          "type": "string",
+          "description": "Date signed by Learning and Development Manager",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "receivedByName": {
+          "type": "string",
+          "description": "Printed name of Manager on Duty on the signature block",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "receivedByDate": {
+          "type": "string",
+          "description": "Date signed by Manager on Duty",
+          "minLength": 0,
+          "maxLength": 40
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -190,6 +238,12 @@
           "description": "Inspector name recorded on the Speed of Service study form",
           "minLength": 0,
           "maxLength": 80
+        },
+        "sourceDomain": {
+          "type": "string",
+          "description": "Origin domain where the measurement was logged",
+          "minLength": 0,
+          "maxLength": 120
         },
         "isValid": {
           "type": "boolean",

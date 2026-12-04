@@ -16,12 +16,15 @@ import { Download, Menu, Plus, X } from 'lucide-react';
 import {
   buildSafeMeasurementPayload,
   buildSafeStudyPayload,
+  buildSafeStudySignatoriesPayload,
   buildSafeStudyUpdatePayload,
   clampString,
   db,
   generateSafeDocId,
+  getCurrentSourceDomain,
   handleFirestoreError,
   OperationType,
+  PUBLIC_REPORT_DOMAIN,
 } from './firebase';
 import { BRANCHES, MEASURE_MAP, MEASURES, STAGE_GROUPS } from './data/measures';
 import {
@@ -29,6 +32,7 @@ import {
   inferCurrentShift,
   type ActiveTimerInstance,
   type MeasureKey,
+  type ReportSignatories,
   type ServiceMeasurement,
   type ShiftLabel,
   type StudyReport,
@@ -483,12 +487,14 @@ function WorkspaceApp({ onOpenReadOnlyReport }: WorkspaceAppProps) {
       try {
         await updateDoc(doc(db, 'studies', studyId), {
           status: 'completed',
+          sourceDomain: clampString(getCurrentSourceDomain(), 120),
+          publishedDomain: PUBLIC_REPORT_DOMAIN,
           updatedAt: serverTimestamp(),
         });
         showToast(
           target
-            ? `Completed "${target.title}" — unique read-only QR code is ready`
-            : 'Report marked completed — unique read-only QR code is ready'
+            ? `Completed "${target.title}" — saved to Firestore & QR ready for ${PUBLIC_REPORT_DOMAIN}`
+            : `Report marked completed — QR ready for ${PUBLIC_REPORT_DOMAIN}`
         );
       } catch (err) {
         try {
@@ -499,6 +505,25 @@ function WorkspaceApp({ onOpenReadOnlyReport }: WorkspaceAppProps) {
       }
     },
     [showToast, studies]
+  );
+
+  const handleSaveStudySignatories = useCallback(
+    async (studyId: string, signatories: ReportSignatories) => {
+      const path = `studies/${studyId}`;
+      try {
+        await updateDoc(doc(db, 'studies', studyId), {
+          ...buildSafeStudySignatoriesPayload(signatories),
+        });
+        showToast('Signatory names & dates synced in realtime to Firestore');
+      } catch (err) {
+        try {
+          handleFirestoreError(err, OperationType.UPDATE, path);
+        } catch (wrapped) {
+          setFatalError(wrapped as Error);
+        }
+      }
+    },
+    [showToast]
   );
 
   const handleOpenReport = useCallback(
@@ -585,6 +610,12 @@ function WorkspaceApp({ onOpenReadOnlyReport }: WorkspaceAppProps) {
 
   const handleSaveTimer = useCallback(
     async (timer: ActiveTimerInstance, options?: { chainToKey?: MeasureKey }) => {
+      if (!timer.isValid && !timer.notes.trim()) {
+        setToastMessage('Error: Remarks are required when marking a measurement as Invalid.');
+        setTimeout(() => setToastMessage(null), 4000);
+        return;
+      }
+
       const stopNow = timer.stoppedAtMs ?? Date.now();
       const durationMs = Math.max(100, stopNow - timer.startedAtMs);
       const stoppedAtIso = timer.stoppedAtIso ?? new Date(stopNow).toISOString();
@@ -628,12 +659,6 @@ function WorkspaceApp({ onOpenReadOnlyReport }: WorkspaceAppProps) {
           return [...prev, chained];
         });
         setSelectedMeasureKey(options.chainToKey);
-      }
-
-      if (!timer.isValid && !timer.notes.trim()) {
-        setToastMessage('Error: Remarks are required when marking a measurement as Invalid.');
-        setTimeout(() => setToastMessage(null), 4000);
-        return;
       }
 
       setSavingMeasurement(true);
@@ -850,7 +875,7 @@ function WorkspaceApp({ onOpenReadOnlyReport }: WorkspaceAppProps) {
               className="flex items-center gap-2.5 text-left cursor-pointer"
             >
               <img
-                src="/assets/aistudio/JN_LOGO_LANDSCAPE_25408581.png"
+                src={`${import.meta.env.BASE_URL}assets/aistudio/JN_LOGO_LANDSCAPE_25408581.png`}
                 alt="Jiang Nan"
                 className="h-8 w-auto object-contain"
               />
@@ -1289,6 +1314,7 @@ function WorkspaceApp({ onOpenReadOnlyReport }: WorkspaceAppProps) {
                 setActiveView('timers');
               }}
               onMarkStudyCompleted={handleMarkStudyCompleted}
+              onSaveStudySignatories={handleSaveStudySignatories}
               onOpenReadOnlyReport={onOpenReadOnlyReport}
             />
           </main>

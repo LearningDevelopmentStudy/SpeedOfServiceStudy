@@ -20,10 +20,15 @@ export const ReportQrModal: React.FC<ReportQrModalProps> = ({
 }) => {
   const [copied, setCopied] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [useCurrentOrigin, setUseCurrentOrigin] = useState(false);
+
+  const isOnGithubPages =
+    typeof window !== 'undefined' &&
+    window.location?.hostname === 'learningdevelopmentstudy.github.io';
 
   const reportUrl = useMemo(
-    () => (study ? buildReadOnlyReportUrl(study.id) : ''),
-    [study]
+    () => (study ? buildReadOnlyReportUrl(study.id, { useCurrentOrigin }) : ''),
+    [study, useCurrentOrigin]
   );
 
   if (!study) return null;
@@ -116,12 +121,47 @@ export const ReportQrModal: React.FC<ReportQrModalProps> = ({
           {/* Centered High-Contrast Scannable QR Code */}
           <div className="flex flex-col items-center gap-2 py-1">
             <div className="p-2.5 bg-white border border-black">
-              <ReportQrImage studyId={study.id} size={208} className="border-0" />
+              <ReportQrImage
+                studyId={study.id}
+                size={208}
+                useCurrentOrigin={useCurrentOrigin}
+                className="border-0"
+              />
             </div>
             <div className="text-[11px] font-mono text-neutral-600 tabular-nums">
               Report ID: {study.id}
             </div>
           </div>
+
+          {!isOnGithubPages && (
+            <div className="flex items-center justify-between gap-2 text-[11px]">
+              <span className="font-bold uppercase tracking-wider text-black">QR Target Domain</span>
+              <div className="inline-flex border border-black bg-white">
+                <button
+                  type="button"
+                  onClick={() => setUseCurrentOrigin(false)}
+                  className={`px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                    !useCurrentOrigin
+                      ? 'bg-black text-white'
+                      : 'text-black hover:bg-neutral-100'
+                  }`}
+                >
+                  learningdevelopmentstudy.github.io
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUseCurrentOrigin(true)}
+                  className={`px-2 py-1 text-[11px] font-semibold border-l border-black transition-colors cursor-pointer ${
+                    useCurrentOrigin
+                      ? 'bg-black text-white'
+                      : 'text-black hover:bg-neutral-100'
+                  }`}
+                >
+                  Current Preview
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Direct Read-Only URL Box */}
           <div className="space-y-1">

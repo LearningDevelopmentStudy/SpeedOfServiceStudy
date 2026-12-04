@@ -31,6 +31,7 @@ interface ReportsViewProps {
   initialSelected?: 'ALL' | MeasureKey;
   onGoToTimers: (key?: MeasureKey) => void;
   onMarkStudyCompleted?: (studyId: string) => Promise<void>;
+  onSaveStudySignatories?: (studyId: string, signatories: ReportSignatories) => Promise<void>;
   onOpenReadOnlyReport: (studyId: string) => void;
 }
 
@@ -63,34 +64,60 @@ function createEmptySignatories(defaultInspector: string, defaultDate: string): 
 function loadBranchSignatories(
   branchKey: string,
   defaultInspector: string,
-  defaultDate: string
+  defaultDate: string,
+  cloudStudy?: StudyReport | null
 ): ReportSignatories {
   const fallback = createEmptySignatories(defaultInspector, defaultDate);
+  const cloudMeasuredName = cloudStudy?.measuredByName?.trim() || '';
+  const cloudMeasuredDate = cloudStudy?.measuredByDate?.trim() || '';
+  const cloudApprovedName = cloudStudy?.approvedByName?.trim() || '';
+  const cloudApprovedDate = cloudStudy?.approvedByDate?.trim() || '';
+  const cloudReceivedName = cloudStudy?.receivedByName?.trim() || '';
+  const cloudReceivedDate = cloudStudy?.receivedByDate?.trim() || '';
+
+  const cloudMerged: ReportSignatories = {
+    measuredBy: {
+      name: cloudMeasuredName || fallback.measuredBy.name,
+      date: cloudMeasuredDate || fallback.measuredBy.date,
+      signatureDataUrl: null,
+    },
+    approvedBy: {
+      name: cloudApprovedName,
+      date: cloudApprovedDate,
+      signatureDataUrl: null,
+    },
+    receivedBy: {
+      name: cloudReceivedName,
+      date: cloudReceivedDate,
+      signatureDataUrl: null,
+    },
+  };
+
   try {
     const raw = window.localStorage.getItem(SIGNATURES_STORAGE_KEY);
-    if (!raw) return fallback;
+    if (!raw) return cloudMerged;
     const parsed = JSON.parse(raw) as Record<string, Partial<ReportSignatories>>;
     const saved = parsed[branchKey];
-    if (!saved) return fallback;
+    if (!saved) return cloudMerged;
     return {
       measuredBy: {
-        name: saved.measuredBy?.name ?? fallback.measuredBy.name,
-        date: saved.measuredBy?.date ?? fallback.measuredBy.date,
+        name: cloudMeasuredName || saved.measuredBy?.name || fallback.measuredBy.name,
+        date: cloudMeasuredDate || saved.measuredBy?.date || fallback.measuredBy.date,
         signatureDataUrl: saved.measuredBy?.signatureDataUrl ?? null,
       },
       approvedBy: {
-        name: saved.approvedBy?.name ?? '',
-        date: saved.approvedBy?.date ?? '',
+        name: cloudApprovedName || saved.approvedBy?.name || '',
+        date: cloudApprovedDate || saved.approvedBy?.date || '',
         signatureDataUrl: saved.approvedBy?.signatureDataUrl ?? null,
       },
       receivedBy: {
-        name: saved.receivedBy?.name ?? '',
-        date: saved.receivedBy?.date ?? '',
+        name: cloudReceivedName || saved.receivedBy?.name || '',
+        date: cloudReceivedDate || saved.receivedBy?.date || '',
         signatureDataUrl: saved.receivedBy?.signatureDataUrl ?? null,
       },
     };
   } catch {
-    return fallback;
+    return cloudMerged;
   }
 }
 
@@ -210,7 +237,7 @@ const FormalDocumentHeader: React.FC<FormalDocumentHeaderProps> = ({
             className="border border-black px-2 py-1 text-center align-middle bg-white"
           >
             <img
-              src="/assets/aistudio/JN_LOGO_LANDSCAPE_25408581.png"
+              src={`${import.meta.env.BASE_URL}assets/aistudio/JN_LOGO_LANDSCAPE_25408581.png`}
               alt="JIANG NAN"
               className="h-8 w-auto mx-auto object-contain"
             />
@@ -443,6 +470,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   initialSelected = 'ALL',
   onGoToTimers,
   onMarkStudyCompleted,
+  onSaveStudySignatories,
   onOpenReadOnlyReport,
 }) => {
   const [selectedReport, setSelectedReport] = useState<ReportTab>(initialSelected);
@@ -588,16 +616,26 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const signatureStorageKey = studyFilter !== 'ALL' ? `study:${studyFilter}` : displayBranchName;
 
   const [signatories, setSignatories] = useState<ReportSignatories>(() =>
-    loadBranchSignatories(signatureStorageKey, resolvedInspector, reportDateText)
+    loadBranchSignatories(signatureStorageKey, resolvedInspector, reportDateText, selectedStudyObj)
   );
 
   useEffect(() => {
-    setSignatories(loadBranchSignatories(signatureStorageKey, resolvedInspector, reportDateText));
-  }, [signatureStorageKey, resolvedInspector, reportDateText]);
+    setSignatories(
+      loadBranchSignatories(
+        signatureStorageKey,
+        resolvedInspector,
+        reportDateText,
+        selectedStudyObj
+      )
+    );
+  }, [signatureStorageKey, resolvedInspector, reportDateText, selectedStudyObj]);
 
   const handleSaveSignatories = (updated: ReportSignatories) => {
     setSignatories(updated);
     saveBranchSignatories(signatureStorageKey, updated);
+    if (selectedStudyObj && onSaveStudySignatories) {
+      void onSaveStudySignatories(selectedStudyObj.id, updated);
+    }
   };
 
   const openSignModal = (role: SignatoryRoleKey) => {

@@ -2,9 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   collection,
   doc,
-  getDoc,
-  getDocs,
   limit,
+  onSnapshot,
   query,
   where,
 } from 'firebase/firestore';
@@ -39,41 +38,47 @@ type ReadOnlySheetTab = 'ALL' | 'SUMMARY' | 'CHECKLIST';
 
 const SIGNATURES_STORAGE_KEY = 'jnsos_report_signatories_v1';
 
-function loadReadOnlySignatories(
-  studyId: string,
-  defaultInspector: string,
-  defaultDate: string
-): ReportSignatories {
-  const cleanInspector = defaultInspector && defaultInspector !== '—' ? defaultInspector : '';
+const LOGO_SRC = `${import.meta.env.BASE_URL}assets/aistudio/JN_LOGO_LANDSCAPE_25408581.png`;
+
+function loadReadOnlySignatories(study: StudyReport): ReportSignatories {
+  const cleanInspector = study.inspectedBy && study.inspectedBy !== '—' ? study.inspectedBy : '';
   const fallback: ReportSignatories = {
     measuredBy: {
-      name: cleanInspector,
-      date: cleanInspector ? defaultDate : '',
+      name: study.measuredByName?.trim() || cleanInspector,
+      date: study.measuredByDate?.trim() || (cleanInspector ? study.inspectionDate : ''),
       signatureDataUrl: null,
     },
-    approvedBy: { name: '', date: '', signatureDataUrl: null },
-    receivedBy: { name: '', date: '', signatureDataUrl: null },
+    approvedBy: {
+      name: study.approvedByName?.trim() || '',
+      date: study.approvedByDate?.trim() || '',
+      signatureDataUrl: null,
+    },
+    receivedBy: {
+      name: study.receivedByName?.trim() || '',
+      date: study.receivedByDate?.trim() || '',
+      signatureDataUrl: null,
+    },
   };
   try {
     const raw = window.localStorage.getItem(SIGNATURES_STORAGE_KEY);
     if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Record<string, Partial<ReportSignatories>>;
-    const saved = parsed[`study:${studyId}`];
+    const saved = parsed[`study:${study.id}`];
     if (!saved) return fallback;
     return {
       measuredBy: {
-        name: saved.measuredBy?.name ?? fallback.measuredBy.name,
-        date: saved.measuredBy?.date ?? fallback.measuredBy.date,
+        name: study.measuredByName?.trim() || saved.measuredBy?.name || fallback.measuredBy.name,
+        date: study.measuredByDate?.trim() || saved.measuredBy?.date || fallback.measuredBy.date,
         signatureDataUrl: saved.measuredBy?.signatureDataUrl ?? null,
       },
       approvedBy: {
-        name: saved.approvedBy?.name ?? '',
-        date: saved.approvedBy?.date ?? '',
+        name: study.approvedByName?.trim() || saved.approvedBy?.name || '',
+        date: study.approvedByDate?.trim() || saved.approvedBy?.date || '',
         signatureDataUrl: saved.approvedBy?.signatureDataUrl ?? null,
       },
       receivedBy: {
-        name: saved.receivedBy?.name ?? '',
-        date: saved.receivedBy?.date ?? '',
+        name: study.receivedByName?.trim() || saved.receivedBy?.name || '',
+        date: study.receivedByDate?.trim() || saved.receivedBy?.date || '',
         signatureDataUrl: saved.receivedBy?.signatureDataUrl ?? null,
       },
     };
@@ -109,7 +114,7 @@ const ReadOnlyDocumentHeader: React.FC<{
             className="border border-black px-2 py-1 text-center align-middle bg-white"
           >
             <img
-              src="/assets/aistudio/JN_LOGO_LANDSCAPE_25408581.png"
+              src={LOGO_SRC}
               alt="JIANG NAN"
               className="h-8 w-auto mx-auto object-contain"
             />
@@ -297,35 +302,53 @@ export const ReadOnlyReportView: React.FC<ReadOnlyReportViewProps> = ({
   const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
-    let active = true;
     setLoading(true);
     setNotFound(false);
     setErrorMessage(null);
 
-    async function loadReport() {
-      try {
-        const studySnap = await getDoc(doc(db, 'studies', studyId));
-        if (!active) return;
+    let studyLoaded = false;
+    let measurementsLoaded = false;
 
+    const markReadyIfDone = () => {
+      if (studyLoaded && measurementsLoaded) {
+        setLoading(false);
+      }
+    };
+
+    const unsubStudy = onSnapshot(
+      doc(db, 'studies', studyId),
+      (studySnap) => {
+        studyLoaded = true;
         if (!studySnap.exists()) {
           setStudy(null);
-          setRecords([]);
           setNotFound(true);
           setLoading(false);
           return;
         }
-
-        const loadedStudy: StudyReport = {
+        setNotFound(false);
+        setStudy({
           id: studySnap.id,
           ...(studySnap.data() as Omit<StudyReport, 'id'>),
-        };
+        });
+        markReadyIfDone();
+      },
+      (err) => {
+        try {
+          handleFirestoreError(err, OperationType.GET, `studies/${studyId}`);
+        } catch (wrapped) {
+          setErrorMessage(
+            wrapped instanceof Error ? wrapped.message : 'Unable to load report data.'
+          );
+          setLoading(false);
+        }
+      }
+    );
 
-        // Query public measurements with single-field filter (avoids requiring composite index)
-        const measurementsSnap = await getDocs(
-          query(collection(db, 'measurements'), where('isPublic', '==', true), limit(500))
-        );
-        if (!active) return;
-
+    // Realtime subscription to public measurements (single-field filter avoids composite index requirement)
+    const unsubMeasurements = onSnapshot(
+      query(collection(db, 'measurements'), where('isPublic', '==', true), limit(500)),
+      (measurementsSnap) => {
+        measurementsLoaded = true;
         const linked: ServiceMeasurement[] = measurementsSnap.docs
           .map((d) => ({
             id: d.id,
@@ -333,26 +356,24 @@ export const ReadOnlyReportView: React.FC<ReadOnlyReportViewProps> = ({
           }))
           .filter((r) => r.studyId === studyId)
           .sort((a, b) => (b.stoppedAtIso > a.stoppedAtIso ? 1 : -1));
-
-        setStudy(loadedStudy);
         setRecords(linked);
-      } catch (err) {
-        if (!active) return;
+        markReadyIfDone();
+      },
+      (err) => {
         try {
-          handleFirestoreError(err, OperationType.GET, `studies/${studyId}`);
+          handleFirestoreError(err, OperationType.LIST, 'measurements');
         } catch (wrapped) {
           setErrorMessage(
-            wrapped instanceof Error ? wrapped.message : 'Unable to load report data.'
+            wrapped instanceof Error ? wrapped.message : 'Unable to load measurements.'
           );
+          setLoading(false);
         }
-      } finally {
-        if (active) setLoading(false);
       }
-    }
+    );
 
-    void loadReport();
     return () => {
-      active = false;
+      unsubStudy();
+      unsubMeasurements();
     };
   }, [studyId]);
 
@@ -403,11 +424,7 @@ export const ReadOnlyReportView: React.FC<ReadOnlyReportViewProps> = ({
         receivedBy: { name: '', date: '', signatureDataUrl: null },
       };
     }
-    return loadReadOnlySignatories(
-      study.id,
-      study.inspectedBy || '—',
-      study.inspectionDate
-    );
+    return loadReadOnlySignatories(study);
   }, [study]);
 
   const handleCopyLink = async () => {
@@ -429,7 +446,7 @@ export const ReadOnlyReportView: React.FC<ReadOnlyReportViewProps> = ({
         <header className="bg-white border-b border-black px-4 sm:px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <img
-              src="/assets/aistudio/JN_LOGO_LANDSCAPE_25408581.png"
+              src={LOGO_SRC}
               alt="Jiang Nan"
               className="h-8 w-auto object-contain"
             />
@@ -461,7 +478,7 @@ export const ReadOnlyReportView: React.FC<ReadOnlyReportViewProps> = ({
         <header className="bg-white border-b border-black px-4 sm:px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <img
-              src="/assets/aistudio/JN_LOGO_LANDSCAPE_25408581.png"
+              src={LOGO_SRC}
               alt="Jiang Nan"
               className="h-8 w-auto object-contain"
             />
@@ -520,7 +537,7 @@ export const ReadOnlyReportView: React.FC<ReadOnlyReportViewProps> = ({
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-6">
           <div className="flex items-center gap-3 min-w-0">
             <img
-              src="/assets/aistudio/JN_LOGO_LANDSCAPE_25408581.png"
+              src={LOGO_SRC}
               alt="Jiang Nan"
               className="h-8 w-auto object-contain shrink-0"
             />

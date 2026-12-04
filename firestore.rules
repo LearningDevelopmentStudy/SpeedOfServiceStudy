@@ -40,7 +40,12 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'isPublic', 'title', 'branchName', 'inspectionDate',
-          'shiftLabel', 'inspectedBy', 'status', 'createdAt', 'updatedAt'
+          'shiftLabel', 'inspectedBy', 'status',
+          'sourceDomain', 'publishedDomain',
+          'measuredByName', 'measuredByDate',
+          'approvedByName', 'approvedByDate',
+          'receivedByName', 'receivedByDate',
+          'createdAt', 'updatedAt'
         ]) &&
         data.isPublic is bool && data.isPublic == true &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
@@ -50,6 +55,14 @@ service cloud.firestore {
         data.shiftLabel in ['Breakfast', 'Lunch', 'Dinner', 'Late Night', 'All Day'] &&
         data.inspectedBy is string && data.inspectedBy.size() <= 80 &&
         data.status is string && data.status in ['active', 'completed'] &&
+        (!('sourceDomain' in data) || (data.sourceDomain is string && data.sourceDomain.size() <= 120)) &&
+        (!('publishedDomain' in data) || (data.publishedDomain is string && data.publishedDomain.size() <= 120)) &&
+        (!('measuredByName' in data) || (data.measuredByName is string && data.measuredByName.size() <= 80)) &&
+        (!('measuredByDate' in data) || (data.measuredByDate is string && data.measuredByDate.size() <= 40)) &&
+        (!('approvedByName' in data) || (data.approvedByName is string && data.approvedByName.size() <= 80)) &&
+        (!('approvedByDate' in data) || (data.approvedByDate is string && data.approvedByDate.size() <= 40)) &&
+        (!('receivedByName' in data) || (data.receivedByName is string && data.receivedByName.size() <= 80)) &&
+        (!('receivedByDate' in data) || (data.receivedByDate is string && data.receivedByDate.size() <= 40)) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -65,7 +78,7 @@ service cloud.firestore {
           'isPublic', 'studyId', 'branchName', 'measureKey', 'measureCode', 'measureName', 'methodType',
           'durationMs', 'startedAtIso', 'stoppedAtIso',
           'tableLabel', 'staffLabel', 'ticketRef', 'shiftLabel', 'categoryLabel',
-          'checkpoints', 'notes', 'pax', 'inspectedBy', 'isValid', 'status', 'createdAt', 'updatedAt'
+          'checkpoints', 'notes', 'pax', 'inspectedBy', 'sourceDomain', 'isValid', 'status', 'createdAt', 'updatedAt'
         ]) &&
         data.isPublic is bool && data.isPublic == true &&
         (!('studyId' in data) || (data.studyId is string && data.studyId.size() <= 128 && data.studyId.matches('^[a-zA-Z0-9_\\-]*$'))) &&
@@ -94,13 +107,14 @@ service cloud.firestore {
         data.notes is string && data.notes.size() <= 300 &&
         (!('pax' in data) || (data.pax is string && data.pax.size() <= 20)) &&
         (!('inspectedBy' in data) || (data.inspectedBy is string && data.inspectedBy.size() <= 80)) &&
+        (!('sourceDomain' in data) || (data.sourceDomain is string && data.sourceDomain.size() <= 120)) &&
         data.isValid is bool &&
         data.status is string && data.status == 'recorded' &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
 
-    // Public online Speed of Service study reports (multiple reports per branch)
+    // Public online Speed of Service study reports (shared across AI Studio & learningdevelopmentstudy.github.io)
     match /studies/{studyId} {
       allow get: if isValidId(studyId) && existing().isPublic == true;
       allow list: if existing().isPublic == true;
@@ -112,9 +126,18 @@ service cloud.firestore {
       allow update: if isValidId(studyId) &&
         existing().isPublic == true &&
         isValidStudy(incoming()) &&
-        incoming().diff(existing()).affectedKeys().hasOnly([
-          'title', 'branchName', 'inspectionDate', 'shiftLabel', 'inspectedBy', 'status', 'updatedAt'
-        ]) &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'branchName', 'inspectionDate', 'shiftLabel', 'inspectedBy',
+            'status', 'sourceDomain', 'publishedDomain', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'measuredByName', 'measuredByDate',
+            'approvedByName', 'approvedByDate',
+            'receivedByName', 'receivedByDate',
+            'sourceDomain', 'publishedDomain', 'updatedAt'
+          ])
+        ) &&
         incoming().isPublic == existing().isPublic &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time;
@@ -135,7 +158,7 @@ service cloud.firestore {
         existing().isPublic == true &&
         isValidMeasurement(incoming()) &&
         incoming().diff(existing()).affectedKeys().hasOnly([
-          'branchName', 'studyId', 'inspectedBy', 'shiftLabel', 'updatedAt'
+          'branchName', 'studyId', 'inspectedBy', 'shiftLabel', 'sourceDomain', 'updatedAt'
         ]) &&
         incoming().isPublic == existing().isPublic &&
         incoming().createdAt == existing().createdAt &&

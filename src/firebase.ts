@@ -1,11 +1,15 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import {
-  getFirestore,
   doc,
   getDocFromServer,
+  getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
   serverTimestamp,
   type FieldValue,
+  type Firestore,
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 import type {
@@ -13,11 +17,41 @@ import type {
   MeasureKey,
   MeasureMethodType,
   RecordStatus,
+  ReportSignatories,
   ShiftLabel,
 } from './types/measurement';
 
+export const PUBLIC_REPORT_DOMAIN = 'learningdevelopmentstudy.github.io';
+
+export function getCurrentSourceDomain(): string {
+  if (typeof window !== 'undefined' && window.location?.hostname) {
+    return window.location.hostname.trim().slice(0, 120) || PUBLIC_REPORT_DOMAIN;
+  }
+  return PUBLIC_REPORT_DOMAIN;
+}
+
 const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+
+function createRealtimeFirestore(): Firestore {
+  try {
+    return initializeFirestore(
+      app,
+      {
+        // Auto-detect long polling prevents WebChannel stream drops on GitHub Pages / branch Wi-Fi
+        experimentalAutoDetectLongPolling: true,
+        // Persistent multi-tab IndexedDB cache enables instant local saves + realtime cloud replay
+        localCache: persistentLocalCache({
+          tabManager: persistentMultipleTabManager(),
+        }),
+      },
+      firebaseConfig.firestoreDatabaseId
+    );
+  } catch {
+    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  }
+}
+
+export const db = createRealtimeFirestore();
 export const auth = getAuth(app);
 
 export enum OperationType {
@@ -107,6 +141,8 @@ export interface StudyCreatePayload {
   shiftLabel: ShiftLabel;
   inspectedBy: string;
   status: 'active' | 'completed';
+  sourceDomain: string;
+  publishedDomain: string;
   createdAt: FieldValue;
   updatedAt: FieldValue;
 }
@@ -118,6 +154,20 @@ export interface StudyUpdatePayload {
   shiftLabel: ShiftLabel;
   inspectedBy: string;
   status: 'active' | 'completed';
+  sourceDomain: string;
+  publishedDomain: string;
+  updatedAt: FieldValue;
+}
+
+export interface StudySignatoriesUpdatePayload {
+  measuredByName: string;
+  measuredByDate: string;
+  approvedByName: string;
+  approvedByDate: string;
+  receivedByName: string;
+  receivedByDate: string;
+  sourceDomain: string;
+  publishedDomain: string;
   updatedAt: FieldValue;
 }
 
@@ -139,6 +189,8 @@ export function buildSafeStudyPayload(input: {
     shiftLabel: input.shiftLabel,
     inspectedBy: clampString(input.inspectedBy, 80),
     status: input.status ?? 'active',
+    sourceDomain: clampString(getCurrentSourceDomain(), 120),
+    publishedDomain: PUBLIC_REPORT_DOMAIN,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
@@ -161,6 +213,24 @@ export function buildSafeStudyUpdatePayload(input: {
     shiftLabel: input.shiftLabel,
     inspectedBy: clampString(input.inspectedBy, 80),
     status: input.status,
+    sourceDomain: clampString(getCurrentSourceDomain(), 120),
+    publishedDomain: PUBLIC_REPORT_DOMAIN,
+    updatedAt: serverTimestamp(),
+  };
+}
+
+export function buildSafeStudySignatoriesPayload(
+  signatories: ReportSignatories
+): StudySignatoriesUpdatePayload {
+  return {
+    measuredByName: clampString(signatories.measuredBy.name, 80),
+    measuredByDate: clampString(signatories.measuredBy.date, 40),
+    approvedByName: clampString(signatories.approvedBy.name, 80),
+    approvedByDate: clampString(signatories.approvedBy.date, 40),
+    receivedByName: clampString(signatories.receivedBy.name, 80),
+    receivedByDate: clampString(signatories.receivedBy.date, 40),
+    sourceDomain: clampString(getCurrentSourceDomain(), 120),
+    publishedDomain: PUBLIC_REPORT_DOMAIN,
     updatedAt: serverTimestamp(),
   };
 }
@@ -185,6 +255,7 @@ export interface MeasurementCreatePayload {
   notes: string;
   pax: string;
   inspectedBy: string;
+  sourceDomain: string;
   isValid: boolean;
   status: RecordStatus;
   createdAt: FieldValue;
@@ -239,6 +310,7 @@ export function buildSafeMeasurementPayload(input: {
     notes: clampString(input.notes, 300),
     pax: clampString(input.pax ?? '', 20),
     inspectedBy: clampString(input.inspectedBy ?? '', 80),
+    sourceDomain: clampString(getCurrentSourceDomain(), 120),
     isValid: input.isValid ?? true,
     status: 'recorded',
     createdAt: serverTimestamp(),

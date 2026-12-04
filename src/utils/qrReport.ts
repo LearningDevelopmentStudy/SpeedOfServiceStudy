@@ -2,21 +2,39 @@ import QRCode from 'qrcode';
 
 const SAFE_STUDY_ID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/;
 
+export const PUBLIC_GITHUB_PAGES_ORIGIN = 'https://learningdevelopmentstudy.github.io';
+
+export interface BuildReadOnlyUrlOptions {
+  /** When true, always use the current browser origin instead of learningdevelopmentstudy.github.io */
+  useCurrentOrigin?: boolean;
+}
+
 /**
  * Builds the canonical direct URL to the read-only view of a specific study report.
- * Uses query parameters (?view=readonly&report=<studyId>) so it works cleanly on any
- * static SPA host or preview URL without requiring server-side path rewrites.
+ * Defaults to https://learningdevelopmentstudy.github.io so printed & shared QR codes
+ * always resolve to the permanent public domain (while preserving any subpath when
+ * already running on learningdevelopmentstudy.github.io).
  */
-export function buildReadOnlyReportUrl(studyId: string): string {
-  const origin =
-    typeof window !== 'undefined' && window.location?.origin
-      ? window.location.origin
-      : 'https://localhost:3000';
-  const pathname =
-    typeof window !== 'undefined' && window.location?.pathname
-      ? window.location.pathname
-      : '/';
-  const url = new URL(pathname, origin);
+export function buildReadOnlyReportUrl(
+  studyId: string,
+  options?: BuildReadOnlyUrlOptions
+): string {
+  const hasWindow = typeof window !== 'undefined' && Boolean(window.location?.origin);
+  const currentHost = hasWindow ? window.location.hostname : '';
+  const isOnGithubPages = currentHost === 'learningdevelopmentstudy.github.io';
+
+  let baseOrigin = PUBLIC_GITHUB_PAGES_ORIGIN;
+  let basePath = '/';
+
+  if (options?.useCurrentOrigin && hasWindow) {
+    baseOrigin = window.location.origin;
+    basePath = window.location.pathname || '/';
+  } else if (isOnGithubPages && hasWindow) {
+    baseOrigin = window.location.origin;
+    basePath = window.location.pathname || '/';
+  }
+
+  const url = new URL(basePath, baseOrigin);
   url.searchParams.set('view', 'readonly');
   url.searchParams.set('report', studyId);
   return url.toString();
@@ -52,12 +70,13 @@ export function parseReadOnlyReportIdFromUrl(): string | null {
 }
 
 /**
- * Updates browser address bar to point to the read-only view of a specific report.
+ * Updates browser address bar to point to the read-only view of a specific report
+ * on the current origin (same-origin history pushState requirement).
  */
 export function pushReadOnlyReportUrl(studyId: string): void {
   if (typeof window === 'undefined') return;
   try {
-    const nextUrl = buildReadOnlyReportUrl(studyId);
+    const nextUrl = buildReadOnlyReportUrl(studyId, { useCurrentOrigin: true });
     window.history.pushState({ view: 'readonly', reportId: studyId }, '', nextUrl);
   } catch {
     // Ignore history API restrictions in sandboxed iframes
